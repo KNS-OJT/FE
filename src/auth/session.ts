@@ -1,10 +1,11 @@
 import type { Role } from './roles';
 
 /**
- * NƠI DUY NHẤT đọc/ghi token. BE chưa có refresh token nên dùng sessionStorage
- * (tự xóa khi đóng tab, không chia sẻ giữa các tab). Vẫn đọc được bằng JS → phải chống XSS.
+ * NƠI DUY NHẤT đọc/ghi token. Token CHỈ giữ trong biến module (bộ nhớ), tuyệt đối không ghi
+ * vào localStorage/sessionStorage/cookie để giảm rủi ro bị đánh cắp qua XSS.
+ * Hệ quả theo thiết kế: F5 hoặc mở tab mới sẽ phải đăng nhập lại.
  */
-const KEY = 'p03.session';
+let current: Session | null = null;
 
 export interface SessionUser {
   userId: number;
@@ -19,30 +20,12 @@ export interface Session {
 }
 
 export function loadSession(): Session | null {
-  try {
-    const raw = window.sessionStorage.getItem(KEY);
-    if (!raw) return null;
-    const s = JSON.parse(raw) as Session;
-    if (!s?.accessToken || typeof s.expiresAt !== 'number' || Date.now() >= s.expiresAt) {
-      clearStoredSession();
-      return null;
-    }
-    return s;
-  } catch {
-    return null;
-  }
+  if (current && Date.now() >= current.expiresAt) current = null;
+  return current;
 }
 export function saveSession(s: Session) {
-  try {
-    window.sessionStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    /* storage bị chặn */
-  }
+  current = s;
 }
 export function clearStoredSession() {
-  try {
-    window.sessionStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
-  }
+  current = null;
 }
